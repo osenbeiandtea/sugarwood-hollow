@@ -188,6 +188,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button data-v="all">村ぜんぶ</button>
     <button data-v="next">次の家</button>
     <button data-v="card" class="big">カードにする</button>
+    <button data-v="fest" hidden>🎆 お祭り</button>
   </section>
 
 <style>
@@ -265,7 +266,7 @@ const pick=a=>a[Math.floor(R()*a.length)];
 
 /* ================= データ ================= */
 const MATS={
- dough:{n:'クッキー生地',c:'#d9a45b',w:30,where:'森のどこでも（1つで2枚）／敵に勝つとたくさん'},
+ dough:{n:'クッキー生地',c:'#d9a45b',w:30,where:'森のどこでも／敵に勝つともらえる'},
  sugar:{n:'粉砂糖',c:'#fbf6ec',w:18,where:'森のどこでも'},
  candy:{n:'飴玉',c:'#d8434f',w:14,where:'森のどこでも'},
  choco:{n:'チョコ',c:'#5a3020',w:14,where:'森のどこでも／ハロウィンの国のチョコの岩'},
@@ -356,14 +357,14 @@ function decide(c,decos){const {g,L,s,dragon}=scores(c,decos);
 /* ================= 保存 ================= */
 const KEY='filwen-sugarwood-v1';
 let canStore=false;try{localStorage.setItem(KEY+'-t','1');localStorage.removeItem(KEY+'-t');canStore=true}catch(e){}
-function fresh(){return{v:1,inv:{dough:10,sugar:4},draft:{cfg:{...DEF_CFG},decos:[]},houses:[],met:{},found:{},night:false,gifts:{},seen:{},ctl:'stick',ctlv:2,foes:{},snd:true}}
+function fresh(){return{v:1,fest:false,inv:{dough:6,sugar:4},draft:{cfg:{...DEF_CFG},decos:[]},houses:[],met:{},found:{},night:false,gifts:{},seen:{},ctl:'stick',ctlv:2,foes:{},snd:true}}
 const okDeco=d=>d&&DECOS[d.t]&&Array.isArray(d.p)&&d.p.length===3&&Array.isArray(d.n)&&d.n.length===3&&d.p.concat(d.n).every(Number.isFinite)&&['body','roof','chimney','tower'].includes(d.part);
 function sane(o){const f=fresh();if(!o||typeof o!=='object')return f;const s=f;
  for(const k of MKEYS)s.inv[k]=Math.max(0,Math.floor(+(o.inv&&o.inv[k])||0));
  if(o.draft&&o.draft.cfg)s.draft={cfg:{...DEF_CFG,...o.draft.cfg},decos:(o.draft.decos||[]).filter(okDeco)};
  if(Array.isArray(o.houses))s.houses=o.houses.filter(h=>h&&h.cfg&&RES[h.res]).slice(0,MAX_HOUSES).map(h=>({id:String(h.id),name:String(h.name||'').slice(0,30),cfg:{...DEF_CFG,...h.cfg},decos:(h.decos||[]).filter(okDeco),res:h.res,t:+h.t||0}));
  for(const k of['met','found','gifts','seen','foes'])if(o[k]&&typeof o[k]==='object')s[k]=o[k];
- s.night=!!o.night;s.ctl=o.ctlv===2?(o.ctl==='tap'?'tap':'stick'):'stick';s.ctlv=2;s.snd=o.snd!==false;return s}
+ s.fest=!!o.fest;s.night=!!o.night;s.ctl=o.ctlv===2?(o.ctl==='tap'?'tap':'stick'):'stick';s.ctlv=2;s.snd=o.snd!==false;return s}
 let st=fresh();
 if(canStore){try{const t=localStorage.getItem(KEY);if(t)st=sane(JSON.parse(t))}catch(e){}}
 let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,300)};
@@ -528,7 +529,7 @@ function candyCorn(s2){const g=new THREE.Group();g.add(cy(s2*1.05,s2*.8,s2*.7,CO
 const GUM=CANDY_COLS.map(c=>M(c,{roughness:1}));
 function makeDeco(d){const o=new THREE.Group();const k=d.c||0;
  switch(d.t){
- case'gum':{const gm=mesh(gummyGeo(GKINDS[k%4]),GUMMY[k%GUMMY.length],0,.07,0);gm.scale.setScalar(.22);gm.rotation.x=-Math.PI/2;o.add(gm)}break;
+ case'gum':{const gg=gummyGeo(GKINDS[k%4]);if(!gg.boundingBox)gg.computeBoundingBox();const gm=mesh(gg,GUMMY[k%GUMMY.length],0,-gg.boundingBox.min.z*.22-.012,0);gm.scale.setScalar(.22);gm.rotation.x=-Math.PI/2;o.add(gm)}break;
  case'ball':{const m=mesh(G.cyl(.07,.07,.035,24),[D_MAT.mintSide,D_MAT.mint,D_MAT.mint],0,.018,0);o.add(m)}break;
  case'icing':o.add(mesh(rosetteGeo(.065,.13),ICING,0,-.005,0));o.children[0].rotation.y=k;break;
  case'rock':{const m=mesh(chocoPieceGeo(),CHOCO,0,0,0);m.scale.setScalar(.11);m.rotation.y=k*.3;o.add(m)}break;
@@ -1534,7 +1535,7 @@ function dropRare(f){let n=2;const lost={};for(const k of['sparkle','flower','mi
 function poof(p){const m=new THREE.SpriteMaterial({map:glowTex,color:'#fff3d0',transparent:true,depthWrite:false});const s2=new THREE.Sprite(m);s2.position.set(p.x,.6,p.z);FS.add(s2);FX.push({s:s2,t:0})}
 function updFx(dt){for(let i=FX.length-1;i>=0;i--){const x=FX[i];x.t+=dt;x.s.scale.setScalar(1+x.t*6);x.s.material.opacity=Math.max(0,1-x.t*1.6);if(x.t>.7){FS.remove(x.s);x.s.material.dispose();FX.splice(i,1)}}}
 function endBattle(kind){const b=BAT;if(!b)return;const f=b.f,T=b.T;BAT=null;hideMarks();$('#bhud').hidden=true;$('#bmsg').hidden=true;H.sword.visible=false;camBack=1.6;syncCtl();f.g.userData.p={...T.rest};
- if(kind==='win'){BSFX.win();f.alive=false;f.respawn=T.respawn;f.g.visible=false;poof(f.g.position);const rw=T.rw();{const DW={goblin:[6,9],spider:[10,13],knight:[12,15],skeleton:[6,9],frank:[10,13],darkwitch:[8,11]}[f.k]||[6,8];rw.dough=(rw.dough||0)+DW[0]+Math.floor(R()*(DW[1]-DW[0]+1))}for(const k in f.loot)rw[k]=(rw[k]||0)+f.loot[k];f.loot={};
+ if(kind==='win'){BSFX.win();f.alive=false;f.respawn=T.respawn;f.g.visible=false;poof(f.g.position);const rw=T.rw();{const DW={goblin:[3,4],spider:[5,6],knight:[7,8],skeleton:[3,4],frank:[5,6],darkwitch:[5,6]}[f.k]||[3,4];rw.dough=(rw.dough||0)+DW[0]+Math.floor(R()*(DW[1]-DW[0]+1))}for(const k in f.loot)rw[k]=(rw[k]||0)+f.loot[k];f.loot={};
   const txt=Object.entries(rw).map(([k,n])=>{st.inv[k]=(st.inv[k]||0)+n;st.found[k]=true;return MATS[k].n+'×'+n}).join('、');st.foes[f.k]=(st.foes[f.k]||0)+1;renderInv();save();
   openModal(`<div class="arrive"><span class="new">勝ち</span><h3>${T.win}</h3><p>あわてて逃げるとき、${txt} を落としていったよ。</p><div class="row"><button class="big" data-act="close">森へ戻る</button></div></div>`)}
  else if(kind==='lose'){BSFX.lose();const lost=dropRare(f);f.cd=10;walker.position.addScaledVector(b.d,-4);clampWorld(walker.position);
@@ -1595,7 +1596,7 @@ function spawnItem(){let a,rr,tries=0;do{a=R()*TAU;rr=3+Math.sqrt(R())*31;tries+
  const it=makeItem(k);it.position.copy(reachable(WC.x+Math.sin(a)*rr,WC.z+Math.cos(a)*rr));FS.add(it);items.push(it)}
 for(let i=0;i<18;i++)spawnItem();
 let spawnT=0;
-function collect(it){H.hop=1;const k=it.userData.k;{const q=it.position.clone().setY(.6);if(k==='sparkle')rareFx(q,MATS[k].n);else{emit(q,8,MATS[k].c,1.3,1.6);SFX.pop()}}const amt=k==='dough'?2:1;st.inv[k]=(st.inv[k]||0)+amt;const first=!st.found[k];st.found[k]=true;FS.remove(it);items.splice(items.indexOf(it),1);renderInv(k);save();
+function collect(it){H.hop=1;const k=it.userData.k;{const q=it.position.clone().setY(.6);if(k==='sparkle')rareFx(q,MATS[k].n);else{emit(q,8,MATS[k].c,1.3,1.6);SFX.pop()}}st.inv[k]=(st.inv[k]||0)+1;const first=!st.found[k];st.found[k]=true;FS.remove(it);items.splice(items.indexOf(it),1);renderInv(k);save();
  toast(first?`はじめての素材：${MATS[k].n}！`:`+1 ${MATS[k].n}`)}
 const deepCol=new THREE.Color('#b79ac0'),dayCol=new THREE.Color('#ecd2bc'),skyDeep=new THREE.Color('#d6c2e6'),skyDay=new THREE.Color('#ffffff'),tmpC=new THREE.Color();let deepSeen=false;
 function updForest(dt,t){let mv=false;if(syncCtl.w!==WORLD){syncCtl.w=WORLD;syncCtl()}const sv=BAT||TEA.sit?null:stickVec();if(BAT||TEA.sit)wTarget=null;
@@ -1692,7 +1693,7 @@ function complete(){const c=st.draft.cfg,co=cost(c);const short=Object.keys(co).
  const vis=visDecos(c,st.draft.decos),hid=st.draft.decos.filter(d=>!vis.includes(d));for(const d of hid)st.inv[DECOS[d.t].m]++;
  const res=decide(c,vis);const first=!st.met[res];st.met[res]=true;
  const h={id:Date.now().toString(36),cfg:{...c},decos:vis,res,t:Date.now(),name:`${RES[res].n}の家`};
- st.houses.push(h);st.gifts[h.id]=0;st.draft.decos=[];saveNow();renderInv();rebuildDraft();renderBuild();vDirty=true;tool=null;
+ st.houses.push(h);st.gifts[h.id]=0;st.draft.decos=[];if(st.houses.length>=MAX_HOUSES&&!st.fest){st.fest=true;FEST.pending=true}saveNow();renderInv();rebuildDraft();renderBuild();vDirty=true;tool=null;
  arrival(h,first,hid.length)}
 async function arrival(h,first,ret){openModal(`<div class="knock"><p class="kk">コン、コン……</p><p>だれかが新しい家の扉をたたいてる</p></div>`);
  await wait(1700);const r=RES[h.res];const img=iconFor(h.res);
@@ -1700,6 +1701,7 @@ async function arrival(h,first,ret){openModal(`<div class="knock"><p class="kk">
 
 /* ----- 村 ----- */
 const VS=mkScene('#dbe7d2','#141a2a',22,2048);
+VS.fog=new THREE.Fog('#dbe7d2',44,88);
 V.village={scene:VS,cam:cam(0,1.05,22,[0,1,-4],5,60)};
 const vg=mesh(new THREE.CircleGeometry(70,64),M('#ffffff',{map:ctex(256,256,speck('#5f8358',['rgba(255,250,240,.4)','rgba(240,180,196,.35)','rgba(120,140,96,.28)'],260,2.5),[24,24]),roughness:1}));vg.rotation.x=-Math.PI/2;vg.receiveShadow=true;VS.add(vg);
 const VP=new THREE.Group();{const fr=mulberry(77);for(let i=0;i<34;i++){const a=fr()*TAU,rr=26+fr()*20;const k=fr();const o=k<.35?tree(fr):k<.5?lolli(fr):k<.7?cotton(fr):k<.85?macMush(fr):cane();o.position.set(Math.sin(a)*rr,0,Math.cos(a)*rr-8);o.rotation.y=fr()*TAU;o.scale.setScalar(1+fr()*.5);VP.add(o)}VS.add(bake(VP))}
@@ -1714,9 +1716,9 @@ function buildVillage(){vObjs.forEach(o=>{VS.remove(o);disposeTree(o)});vObjs=[]
   const l=lantern(p.clone().add(new THREE.Vector3(-1.9*sc,0,1.9*sc)));VS.add(l);vObjs.push(l);
   for(let k=0;k<4;k++){const s=cy(.32,.34,.05,surf('cookie'),p.x+(k%2?.15:-.15),.03,p.z+1.5*sc+.5+k*.75,16);s.receiveShadow=true;VS.add(s);vObjs.push(s)}
   const r=makeResident(h.res);const u=r.userData;u.home=p.clone();u.sc=sc;u.rad=2.15*sc+(u.big?.35:0);u.a=R()*TAU;u.ta=u.a;u.wait=R()*2;u.hid=h.id;u.hop=0;r.position.copy(p);VS.add(r);vObjs.push(r);residents.push(r)});
- vDirty=false;if(vFocus>=st.houses.length)vFocus=-1;focus(vFocus,true)}
+ vDirty=false;if(vFocus>=st.houses.length)vFocus=-1;focus(vFocus,true);VCAKE.visible=!!st.fest;$('[data-v=fest]').hidden=!st.fest}
 function focus(i,instant){const c=V.village.cam;vFocus=i;let goal;
- if(i<0||!st.houses.length){const rows=Math.max(1,Math.ceil(st.houses.length/3));goal={tgt:new THREE.Vector3(.5,1,-(rows-1)*4),r:st.houses.length?14+rows*5:12};$('#vName').textContent=st.houses.length?`わたしの村・${st.houses.length}軒`:''}
+ if(i<0||!st.houses.length){const n=st.houses.length,rows=Math.max(1,Math.ceil(n/3));let cx=0,cz=0,ex=0;for(let k=0;k<n;k++){const q=slot(k);cx+=q.x/n;cz+=q.z/n}for(let k=0;k<n;k++)ex=Math.max(ex,Math.abs(slot(k).x-cx));const asp=Math.max(.4,camera.aspect||1),rw=(ex+3.5)/(.364*asp)*.8;goal={tgt:new THREE.Vector3(n?cx:.5,1,n?cz:0),r:n?Math.max(14+rows*5,Math.min(60,rw)):12};$('#vName').textContent=st.houses.length?`わたしの村・${st.houses.length}軒`:''}
  else{const h=st.houses[i];const sc=h.cfg.size==='large'?1.4:1;goal={tgt:slot(i).add(new THREE.Vector3(0,1.3*sc,0)),r:8*sc};$('#vName').textContent=h.name}
  if(instant){c.tgt.copy(goal.tgt);c.r=goal.r;c.goal=null}else c.goal=goal}
 function updVillage(dt,t){for(const o of residents){const u=o.userData;
@@ -1727,7 +1729,40 @@ function updVillage(dt,t){for(const o of residents){const u=o.userData;
   const face=moving?u.a+moving*Math.PI/2:u.a;o.rotation.y+=(((face-o.rotation.y+Math.PI)%TAU+TAU)%TAU-Math.PI)*Math.min(1,dt*6)}
  if(u.hop>0){u.hop=Math.max(0,u.hop-dt*1.6);o.position.y+=Math.sin(u.hop*Math.PI)*.5}
  for(const w of u.wings){const f=u.flap==='y'?.35+Math.sin(t*20+u.a)*.55:Math.sin(t*(u.mode==='orbit'?4:8))*.6;if(u.flap==='y')w.rotation.y=-w.userData.s*f;else w.rotation.z=w.userData.s*f}}
- vObjs.forEach(o=>{if(o.userData.smoke)animSmoke(o,t)})}
+ vObjs.forEach(o=>{if(o.userData.smoke)animSmoke(o,t)});updFest(dt,t)}
+/* ----- 村の完成祭り ----- */
+const SPRK0=['#ff6a9a','#ffd23a','#6ad0ff','#8ae06a','#c89aff','#ffffff'].map(c=>M(c,{roughness:.4}));
+const VCAKE=new THREE.Group();{const T1=M('#f6d6e0',{roughness:.6}),T2=M('#fff6ea',{roughness:.6}),T3=M('#f3c8a0',{roughness:.6}),RB=M('#e8678a',{roughness:.5}),WAX=M('#fff4d8',{roughness:.6});
+ VCAKE.add(cy(1.9,2.0,.3,M('#d9a05a',{roughness:.7}),0,.15,0,32));const fl=[];
+ [[1.6,1.0,.8,T1],[1.15,.9,1.75,T2],[.72,.8,2.6,T3]].forEach(([r,h,y,m],ti)=>{VCAKE.add(cy(r,r,h,m,0,y,0,32));const rb=mesh(G.tor(r+.01,.06),RB,0,y-h/2+.12,0);rb.rotation.x=Math.PI/2;VCAKE.add(rb);
+  const n=Math.round(r*9);for(let i=0;i<n;i++){const a=i/n*TAU;VCAKE.add(mesh(rosetteGeo(.12,.16),WHIP,Math.cos(a)*(r-.1),y+h/2,Math.sin(a)*(r-.1)));if(i%2===0)VCAKE.add(sp(.07,M('#e8243a',{roughness:.35}),Math.cos(a)*(r-.1),y+h/2+.17,Math.sin(a)*(r-.1),1,1.2,1))}
+  for(let i=0;i<14;i++){const a=i/14*TAU+ti;VCAKE.add(sp(.05,SPRK0[(i+ti)%SPRK0.length],Math.cos(a)*r,y-.1+((i*7)%5)*.06,Math.sin(a)*r,1,.4,1))}});
+ for(let i=0;i<6;i++){const a=i/6*TAU,x=Math.cos(a)*.42,z=Math.sin(a)*.42;VCAKE.add(cy(.05,.05,.45,WAX,x,3.22,z,8));const f=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:'#ffd27a',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));f.position.set(x,3.55,z);f.scale.set(.45,.6,1);VCAKE.add(f);fl.push(f)}
+ const stt=mesh(gk('oct',()=>new THREE.OctahedronGeometry(.06)),D_MAT.star,0,3.6,0);stt.scale.setScalar(5);VCAKE.add(stt);VCAKE.userData={fl,star:stt};
+ VCAKE.scale.setScalar(2.1);VCAKE.position.set(0,0,-33);VCAKE.visible=false;VCAKE.traverse(m=>{if(m.isMesh)m.castShadow=true});VS.add(VCAKE)}
+const FEST={on:false,pending:false,t:0,fw:0,cf:0,hop:0,musNext:0,parts:[],conf:[]};let FMUS=null;
+const FMEL=[0,4,7,12,11,7,9,11,12,null,7,null,5,9,12,9,7,4,5,7,4,null,null,null],FBAS=[130.81,174.61,196,130.81,174.61,196,130.81,130.81],FE=.2;
+function fphrase(t0){FMEL.forEach((n,i)=>{if(n===null)return;const f=523.25*Math.pow(2,n/12);mnote(f,FE*1.6,'square',.026,t0+i*FE,FMUS);mnote(f*2,FE*1.2,'sine',.03,t0+i*FE,FMUS)});
+ FBAS.forEach((f,i)=>{mnote(f,FE*2.6,'triangle',.08,t0+i*3*FE,FMUS);mnote(f*1.5,FE*.8,'triangle',.03,t0+i*3*FE+FE*1.5,FMUS)});for(let i=0;i<24;i+=3)mnote(2093,.12,'sine',.012,t0+i*FE+FE,FMUS)}
+function startFest(first){if(view!=='village')go('village');if(FEST.on)return;FEST.on=true;FEST.t=34;FEST.fw=1;FEST.cf=0;VCAKE.visible=true;focus(-1);
+ VS.background.set('#2e2a4a');VS.fog.color.set('#2e2a4a');VS.userData.hemi.intensity=.5;VS.userData.dir.intensity=.4;LAMP.emissiveIntensity=2.2;GLASS.emissiveIntensity=1.2;GLASS.color.set('#ffd98a');
+ const a=ac();if(a&&st.snd){FMUS=a.createGain();FMUS.gain.value=0;FMUS.gain.linearRampToValueAtTime(1,a.currentTime+1);FMUS.connect(a.destination);FEST.musNext=a.currentTime+.2}
+ if(first){give('sparkle',5);setTimeout(()=>openModal(`<div class="arrive"><span class="new">村が完成！</span><h3>12軒のお菓子の村ができあがった！</h3><p>住人たちがお祝いのお祭りを開いてくれたよ。村の奥には、記念のケーキの塔が建ったみたい。</p><p class="small">お祝いに 星くずシュガー×5 をもらった！　お祭りは、村の「🎆 お祭り」ボタンでいつでも開けるよ。</p><div class="row"><button class="big" data-act="close">お祭りを見る</button></div></div>`),2600)}
+ else toast('村のお祭りがはじまった！')}
+function endFest(){FEST.on=false;if(FMUS&&AC){try{FMUS.gain.setTargetAtTime(0,AC.currentTime,.5)}catch(e){}}FMUS=null;setNight();toast('お祭りはおしまい。「🎆 お祭り」ボタンで、いつでもまた開けるよ')}
+function fwPart(p,v,c,life,sc){const s2=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:c,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));s2.position.copy(p);s2.scale.setScalar(sc);VS.add(s2);FEST.parts.push({s:s2,v,life,l0:life,sc})}
+function updFest(dt,t){if(VCAKE.visible){for(const f of VCAKE.userData.fl){const k=.85+Math.random()*.3;f.scale.set(.45*k,.6*k,1)}VCAKE.userData.star.rotation.y+=dt}
+ if(FEST.pending&&$('#modal').hidden){FEST.pending=false;startFest(true)}
+ for(let i=FEST.parts.length-1;i>=0;i--){const q=FEST.parts[i];q.life-=dt;if(q.rocket){q.s.position.addScaledVector(q.v,dt);if(q.life<=0){const c=pick(['#ff8fb4','#ffd23a','#8fd8ff','#b8a0ff','#9aff9a','#ffffff']),c2=pick(['#ffffff','#ffe08a']);for(let k=0;k<36;k++){const u=new THREE.Vector3(R()-.5,R()-.5,R()-.5).normalize().multiplyScalar(4+R()*2.5);fwPart(q.s.position,u,k%5?c:c2,1.5+R()*.6,.55)}if(st.snd&&view==='village')noise(.5,.07,600,2,0,'lowpass',300)}}
+  else{q.v.y-=3.5*dt;q.v.multiplyScalar(1-dt*.9);q.s.position.addScaledVector(q.v,dt);q.s.material.opacity=Math.max(0,q.life/q.l0);q.s.scale.setScalar(q.sc*(.5+q.life/q.l0*.5))}
+  if(q.life<=0){VS.remove(q.s);q.s.material.dispose();FEST.parts.splice(i,1)}}
+ for(let i=FEST.conf.length-1;i>=0;i--){const c=FEST.conf[i];c.s.position.y-=dt*1.3;c.s.position.x+=Math.sin(t*2+c.ph)*dt*.6;c.s.material.rotation+=dt*3;if(c.s.position.y<0){VS.remove(c.s);c.s.material.dispose();FEST.conf.splice(i,1)}}
+ if(!FEST.on)return;FEST.t-=dt;
+ if(FMUS&&AC&&AC.currentTime>FEST.musNext-1){fphrase(FEST.musNext);FEST.musNext+=FMEL.length*FE}
+ FEST.fw-=dt;if(FEST.fw<=0&&FEST.t>2){FEST.fw=.45+R()*.6;const r=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:'#fff0c8',transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));r.position.set((R()-.5)*30,0,-6-R()*26);r.scale.setScalar(.6);VS.add(r);FEST.parts.push({s:r,v:new THREE.Vector3((R()-.5)*1.5,9+R()*3.5,0),life:.85+R()*.3,l0:1,sc:.6,rocket:true});if(st.snd)sweep(300,900,.5,'sine',.02)}
+ FEST.cf-=dt;if(FEST.cf<=0&&FEST.conf.length<90){FEST.cf=.04;const tg=V.village.cam.tgt,s2=new THREE.Sprite(new THREE.SpriteMaterial({color:pick(['#ff8fb4','#ffd23a','#8fd8ff','#b8a0ff','#9ae0a0','#ffffff']),transparent:true,depthWrite:false,fog:false}));s2.scale.set(.16,.1,1);s2.position.set(tg.x+(R()-.5)*26,9+R()*4,tg.z+(R()-.5)*20);VS.add(s2);FEST.conf.push({s:s2,ph:R()*TAU})}
+ FEST.hop-=dt;if(FEST.hop<=0&&residents.length){FEST.hop=.25;const o=pick(residents);if(o.userData.hop<=0)o.userData.hop=1}
+ if(FEST.t<=0)endFest()}
 function villageTap(px,py,nx,ny){
  let best=null,bd=56;const v=new THREE.Vector3();
  for(const o of residents){v.copy(o.position);v.y+=o.userData.big?.6:.35;v.project(camera);if(v.z>1)continue;const d=Math.hypot((v.x+1)/2*cv.clientWidth-px,(1-v.y)/2*cv.clientHeight-py);if(d<bd){bd=d;best=o}}
@@ -1738,6 +1773,7 @@ function talk(o){const u=o.userData,h=st.houses.find(x=>x.id===u.hid),r=RES[u.re
  if(now-last>=GIFT_MS){st.gifts[h.id]=now;const txt=Object.entries(r.gift).map(([k,n])=>{st.inv[k]=(st.inv[k]||0)+n;st.found[k]=true;return`${MATS[k].n}×${n}`}).join('、');renderInv(Object.keys(r.gift)[0]);save();toast(`${r.n}「いつもありがとう」　お礼に ${txt} をもらった！`)}
  else toast(`${r.n}「${pick(r.say)}」　（次のお礼まであと${Math.ceil((GIFT_MS-(now-last))/60000)}分）`)}
 $('#vPanel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const n=st.houses.length;
+ if(b.dataset.v==='fest'){startFest(false);return}
  if(b.dataset.v==='prev'&&n)focus(vFocus<=0?n-1:vFocus-1);
  if(b.dataset.v==='next'&&n)focus(vFocus>=n-1?0:vFocus+1);
  if(b.dataset.v==='all')focus(-1);
@@ -1764,6 +1800,13 @@ $('#book').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('#book').addEventListener('change',e=>{const i=e.target.dataset.name;if(i==null)return;const h=st.houses[+i];if(!h)return;h.name=e.target.value.trim().slice(0,30)||`${RES[h.res].n}の家`;vDirty=true;save()});
 
 /* ----- カード画像 ----- */
+const CARD={url:'',blob:null,name:'sugarwood-card.png'};
+async function cardBlob(){if(CARD.blob)return CARD.blob;const r=await fetch(CARD.url);return CARD.blob=await r.blob()}
+let DLNS=null;try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DLNS=d}).catch(()=>{})}catch(e){}
+async function saveCard(){if(DLNS){try{const b=await cardBlob();const r=await DLNS.save({filename:CARD.name,data:b});if(r&&r.status==='saved')toast('カードを保存したよ');return}catch(e){const c=e&&e.code;if(c==='declined')return;if(c==='rate_limited'){toast('少し待ってから、もう一度ためしてね');return}if(navigator.share){shareCard();return}toast('ここでは保存できないみたい。スクリーンショットで残してね');return}}
+ try{const b=await cardBlob(),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=CARD.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('カードを保存したよ（ダウンロードフォルダを見てね）')}
+ catch(e){if(navigator.share)shareCard();else toast('保存できなかったみたい。スクリーンショットで残してね')}}
+async function shareCard(){try{const b=await cardBlob(),f=new File([b],CARD.name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'Sugarwood Hollow'});else{toast('この端末ではシェアできないみたい。「画像を保存」を使ってね')}}catch(e){if(e&&e.name!=='AbortError')toast('シェアできなかったみたい')}}
 async function makeCard(title,sub){
  try{await document.fonts.load('700 60px "Zen Old Mincho"')}catch(e){}
  let url='';try{renderer.render(V[view].scene,camera);const src=renderer.domElement;const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
@@ -1772,8 +1815,8 @@ async function makeCard(title,sub){
   for(const [a,b] of[[40,40],[W-40,40],[40,H-40],[W-40,H-40]]){x.save();x.translate(a,b);x.rotate(Math.PI/4);x.fillStyle='#a8823d';x.fillRect(-9,-9,18,18);x.restore()}
   x.textAlign='center';x.fillStyle='#5a2232';x.font='700 62px "Zen Old Mincho",serif';x.fillText(title,W/2,1118,W-140);x.fillStyle='#7a5d5f';x.font='500 34px "Zen Maru Gothic",sans-serif';x.fillText(sub,W/2,1178,W-140);
   x.font='italic 600 30px "Cormorant Garamond",serif';x.fillStyle='#a8823d';x.fillText('Sugarwood Hollow',W/2,1240);x.font='500 21px "Zen Maru Gothic",sans-serif';x.fillStyle='#7a5d5f';x.fillText('© 2026 FILWEN　·　Developed with Claude (Anthropic)',W/2,1290);
-  url=c.toDataURL('image/png')}catch(e){url=''}
- openModal(url?`<h3>カードができたよ</h3><img class="cardimg" src="${url}" alt="${esc(title)}のカード"><p class="small">画像を長押し（パソコンは右クリック）して保存してね。</p><div class="row"><button data-act="close">閉じる</button></div>`:`<h3>カードにできなかったみたい</h3><p>この環境では画像を作れなかったよ。画面のスクリーンショットで残してね。</p><div class="row"><button data-act="close">閉じる</button></div>`)}
+  url=c.toDataURL('image/png');CARD.url=url;CARD.name='sugarwood-'+(title||'card').replace(/[\\/:*?"<>|\s]+/g,'_')+'.png';CARD.blob=null;c.toBlob(b=>{CARD.blob=b},'image/png')}catch(e){url=''}
+ openModal(url?`<h3>カードができたよ</h3><img class="cardimg" src="${url}" alt="${esc(title)}のカード"><div class="row"><button class="big" data-act="savecard">画像を保存</button>${navigator.share?'<button data-act="sharecard">シェア</button>':''}<button class="ghost" data-act="close">閉じる</button></div><p class="small">保存できないときは「シェア」から写真アプリやXに送れるよ。</p>`:`<h3>カードにできなかったみたい</h3><p>この環境では画像を作れなかったよ。画面のスクリーンショットで残してね。</p><div class="row"><button data-act="close">閉じる</button></div>`)}
 
 /* ================= 共通：夜・視点・入力 ================= */
 function setNight(){const n=st.night;FS.fog.near=16;FS.fog.far=50;for(const s of[FS,BS,VS]){const u=s.userData;s.background.set(u.bg[n?1:0]);const D=u.day||{};u.hemi.intensity=n?.32:(D.hi||.78);u.hemi.color.set(n?'#8d9be0':(D.hc||'#fff6ea'));u.dir.intensity=n?.22:(D.di||.85);u.dir.color.set(n?'#9fb0ff':(D.dc||'#fff2dd'));if(s.fog)s.fog.color.set(u.bg[n?1:0])}
@@ -1811,6 +1854,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const c=V[view]&&V[view].cam;
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'){closeModal();return}const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;
  if(a==='close')closeModal();
  if(a==='meet'){closeModal();go('village');focus(st.houses.length-1)}
+ if(a==='savecard'){saveCard();return}if(a==='sharecard'){shareCard();return}
  if(a==='copy'){const t=$('#saveOut');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>toast('セーブコードをコピーしたよ'),()=>toast('うまくコピーできなかったよ。文字を選んでコピーしてね'))}
  if(a==='import'){try{const o=sane(decode($('#saveIn').value));st=o;saveNow();renderInv();setNight();draft&&rebuildDraft();vDirty=true;closeModal();go(view==='book'?'book':view);toast('セーブデータを読み込んだよ')}catch(err){toast('読み込めなかったよ。コードをまるごと貼り付けてね')}}
  if(a==='snd'){st.snd=!st.snd;if(!st.snd){musStop();hmusStop()}else{if(PAR.active)musStart();if(HPAR.active)hmusStart()}save();b.textContent=st.snd?'効果音：オン':'効果音：オフ';if(st.snd)SFX.pop()}
