@@ -265,7 +265,7 @@ const pick=a=>a[Math.floor(R()*a.length)];
 
 /* ================= データ ================= */
 const MATS={
- dough:{n:'クッキー生地',c:'#d9a45b',w:22,where:'森のどこでも'},
+ dough:{n:'クッキー生地',c:'#d9a45b',w:30,where:'森のどこでも（1つで2枚）／敵に勝つとたくさん'},
  sugar:{n:'粉砂糖',c:'#fbf6ec',w:18,where:'森のどこでも'},
  candy:{n:'飴玉',c:'#d8434f',w:14,where:'森のどこでも'},
  choco:{n:'チョコ',c:'#5a3020',w:14,where:'森のどこでも／ハロウィンの国のチョコの岩'},
@@ -356,7 +356,7 @@ function decide(c,decos){const {g,L,s,dragon}=scores(c,decos);
 /* ================= 保存 ================= */
 const KEY='filwen-sugarwood-v1';
 let canStore=false;try{localStorage.setItem(KEY+'-t','1');localStorage.removeItem(KEY+'-t');canStore=true}catch(e){}
-function fresh(){return{v:1,inv:{dough:3,sugar:2},draft:{cfg:{...DEF_CFG},decos:[]},houses:[],met:{},found:{},night:false,gifts:{},seen:{},ctl:'stick',ctlv:2,foes:{},snd:true}}
+function fresh(){return{v:1,inv:{dough:10,sugar:4},draft:{cfg:{...DEF_CFG},decos:[]},houses:[],met:{},found:{},night:false,gifts:{},seen:{},ctl:'stick',ctlv:2,foes:{},snd:true}}
 const okDeco=d=>d&&DECOS[d.t]&&Array.isArray(d.p)&&d.p.length===3&&Array.isArray(d.n)&&d.n.length===3&&d.p.concat(d.n).every(Number.isFinite)&&['body','roof','chimney','tower'].includes(d.part);
 function sane(o){const f=fresh();if(!o||typeof o!=='object')return f;const s=f;
  for(const k of MKEYS)s.inv[k]=Math.max(0,Math.floor(+(o.inv&&o.inv[k])||0));
@@ -1534,7 +1534,7 @@ function dropRare(f){let n=2;const lost={};for(const k of['sparkle','flower','mi
 function poof(p){const m=new THREE.SpriteMaterial({map:glowTex,color:'#fff3d0',transparent:true,depthWrite:false});const s2=new THREE.Sprite(m);s2.position.set(p.x,.6,p.z);FS.add(s2);FX.push({s:s2,t:0})}
 function updFx(dt){for(let i=FX.length-1;i>=0;i--){const x=FX[i];x.t+=dt;x.s.scale.setScalar(1+x.t*6);x.s.material.opacity=Math.max(0,1-x.t*1.6);if(x.t>.7){FS.remove(x.s);x.s.material.dispose();FX.splice(i,1)}}}
 function endBattle(kind){const b=BAT;if(!b)return;const f=b.f,T=b.T;BAT=null;hideMarks();$('#bhud').hidden=true;$('#bmsg').hidden=true;H.sword.visible=false;camBack=1.6;syncCtl();f.g.userData.p={...T.rest};
- if(kind==='win'){BSFX.win();f.alive=false;f.respawn=T.respawn;f.g.visible=false;poof(f.g.position);const rw=T.rw();for(const k in f.loot)rw[k]=(rw[k]||0)+f.loot[k];f.loot={};
+ if(kind==='win'){BSFX.win();f.alive=false;f.respawn=T.respawn;f.g.visible=false;poof(f.g.position);const rw=T.rw();{const DW={goblin:[6,9],spider:[10,13],knight:[12,15],skeleton:[6,9],frank:[10,13],darkwitch:[8,11]}[f.k]||[6,8];rw.dough=(rw.dough||0)+DW[0]+Math.floor(R()*(DW[1]-DW[0]+1))}for(const k in f.loot)rw[k]=(rw[k]||0)+f.loot[k];f.loot={};
   const txt=Object.entries(rw).map(([k,n])=>{st.inv[k]=(st.inv[k]||0)+n;st.found[k]=true;return MATS[k].n+'×'+n}).join('、');st.foes[f.k]=(st.foes[f.k]||0)+1;renderInv();save();
   openModal(`<div class="arrive"><span class="new">勝ち</span><h3>${T.win}</h3><p>あわてて逃げるとき、${txt} を落としていったよ。</p><div class="row"><button class="big" data-act="close">森へ戻る</button></div></div>`)}
  else if(kind==='lose'){BSFX.lose();const lost=dropRare(f);f.cd=10;walker.position.addScaledVector(b.d,-4);clampWorld(walker.position);
@@ -1590,12 +1590,12 @@ function makeItem(k){const g=new THREE.Group();const c=MATS[k].c;let m;
  g.userData={k,core,gl,ph:R()*TAU};return g}
 function wpick(arr){const tot=arr.reduce((a,b)=>a+b[1],0);let x=R()*tot;for(const [k,w] of arr){x-=w;if(x<=0)return k}return arr[0][0]}
 function spawnItem(){let a,rr,tries=0;do{a=R()*TAU;rr=3+Math.sqrt(R())*31;tries++}while(tries<8&&Math.hypot(WC.x+Math.sin(a)*rr-walker.position.x,WC.z+Math.cos(a)*rr-walker.position.z)<3);let k;
- if(WORLD==='halloween')k=wpick([['pumpkin',4],['candycorn',4],['licorice',3],['ghostm',1],['sugar',1.5],['sparkle',.3]]);
+ if(WORLD==='halloween')k=wpick([['pumpkin',4],['candycorn',4],['licorice',3],['dough',2.5],['ghostm',1],['sugar',1.5],['sparkle',.3]]);
  else{const w={};for(const kk of MKEYS)w[kk]=MATS[kk].w*(kk==='sparkle'&&rr>20?5:1)*(kk==='flower'&&rr>12?2.2:1);k=wpick(Object.entries(w))}
  const it=makeItem(k);it.position.copy(reachable(WC.x+Math.sin(a)*rr,WC.z+Math.cos(a)*rr));FS.add(it);items.push(it)}
 for(let i=0;i<18;i++)spawnItem();
 let spawnT=0;
-function collect(it){H.hop=1;const k=it.userData.k;{const q=it.position.clone().setY(.6);if(k==='sparkle')rareFx(q,MATS[k].n);else{emit(q,8,MATS[k].c,1.3,1.6);SFX.pop()}}st.inv[k]=(st.inv[k]||0)+1;const first=!st.found[k];st.found[k]=true;FS.remove(it);items.splice(items.indexOf(it),1);renderInv(k);save();
+function collect(it){H.hop=1;const k=it.userData.k;{const q=it.position.clone().setY(.6);if(k==='sparkle')rareFx(q,MATS[k].n);else{emit(q,8,MATS[k].c,1.3,1.6);SFX.pop()}}const amt=k==='dough'?2:1;st.inv[k]=(st.inv[k]||0)+amt;const first=!st.found[k];st.found[k]=true;FS.remove(it);items.splice(items.indexOf(it),1);renderInv(k);save();
  toast(first?`はじめての素材：${MATS[k].n}！`:`+1 ${MATS[k].n}`)}
 const deepCol=new THREE.Color('#b79ac0'),dayCol=new THREE.Color('#ecd2bc'),skyDeep=new THREE.Color('#d6c2e6'),skyDay=new THREE.Color('#ffffff'),tmpC=new THREE.Color();let deepSeen=false;
 function updForest(dt,t){let mv=false;if(syncCtl.w!==WORLD){syncCtl.w=WORLD;syncCtl()}const sv=BAT||TEA.sit?null:stickVec();if(BAT||TEA.sit)wTarget=null;
