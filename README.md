@@ -19,6 +19,10 @@
 
 進行状況はブラウザ(localStorage)に保存されます。
 
+## 言語 / Language
+- 日本語と英語に対応。最初はスマホ・ブラウザの言語に合わせて表示され、「メニュー」からいつでも切り替えられます。
+- Available in Japanese and English. It follows your device language at first; switch anytime from the Menu.
+
 ## 動作環境
 - 最近のスマホ/PCのブラウザ(Chrome・Safari など)
 - 3D表示に [three.js r128](https://threejs.org/)(cdnjs から読み込み)を使っています。インターネット接続が必要です。
